@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow } from 'electron';
 import { authClient } from './auth-client.js';
+import { loadDeviceIPC } from './src/ipc/devices.js';
 
 authClient.setupMain();
 
@@ -34,8 +35,9 @@ function createWindow(): void {
       sandbox: true,
     },
   });
-
+  win.removeMenu();
   if (isDev) {
+    win.webContents.openDevTools()
     win.loadURL(devServerURL);
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -43,6 +45,8 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  loadDeviceIPC();
+
   createWindow();
 
   app.on('activate', () => {

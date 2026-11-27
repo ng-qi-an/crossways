@@ -7,6 +7,10 @@ export async function dashboardLoader() {
     if (!user) {
         return redirect("/");
     }
+    const device = await window.crossways.deviceGetFromRoot();
+    if (!device){
+        return redirect("/setup");
+    }
     return { user };
 }
 

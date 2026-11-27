@@ -6,6 +6,8 @@ import { ThemeProvider } from './components/providers/theme-provider';
 import DashboardHome from './pages/dashboard';
 import DashboardLayout, { dashboardLoader } from './pages/dashboard/layout';
 import { Toaster } from './components/ui/toast';
+import SetupPage, { setupLoader } from './pages/setup/page';
+import { TooltipProvider } from './components/ui/tooltip';
 const router = createHashRouter([
   {
     path: "/",
@@ -16,6 +18,11 @@ const router = createHashRouter([
         return redirect("/dashboard");
       }
     }
+  },
+  {
+    path: "/setup",
+    Component: SetupPage,
+    loader: setupLoader
   },
   {
     id: "dashboard",
@@ -31,7 +38,9 @@ const router = createHashRouter([
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider defaultTheme="system" storageKey="crossways-theme">
-    <RouterProvider router={router}/>
-    <Toaster/>
+    <TooltipProvider>
+      <RouterProvider router={router}/>
+      <Toaster/>
+    </TooltipProvider>
   </ThemeProvider>
 )

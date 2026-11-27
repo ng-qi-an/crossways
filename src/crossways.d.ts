@@ -1,8 +1,5 @@
 import type { authClient } from "../auth-client.js";
-
-interface CrosswaysAPI {
-  platform: NodeJS.Platform;
-}
+import type { CrosswaysAPI } from "../preload.cjs";
 
 declare global {
   type Bridges = typeof authClient.$Infer.Bridges;
