@@ -30,7 +30,7 @@ export default function DashboardLayout(){
     const { user } = useLoaderData<typeof dashboardLoader>();
     const navigate = useNavigate();
     return <DashboardProvider>
-        <div className="flex h-screen">
+        <div className="flex h-screen pr-16">
             <DashboardSidebar/>
             <Outlet/>
             {/* <Button onClick={async ()=>{

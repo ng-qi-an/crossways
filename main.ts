@@ -5,11 +5,14 @@ import { authClient } from './auth-client.js';
 import { loadDeviceIPC } from './src/ipc/devices.js';
 import { io, Socket } from 'socket.io-client';
 import Store from 'electron-store';
-import { loadDeviceSocketIPCs, registerDeviceSocketEvents } from './src/ipc/devices.sockets.js';
+import { loadDeviceSocketIPCs } from './src/ipc/devices.sockets.js';
+import { broadcastToAllWindows, registerSocketEvents } from './src/sockets/index.js';
 
 authClient.setupMain();
 
 const __dirname: string = path.dirname(fileURLToPath(import.meta.url));
+let socket: Socket | null = null;
+const store = new Store();
 
 const isDev: boolean = !app.isPackaged;
 const devServerURL: string =
@@ -27,7 +30,35 @@ if (isDev && process.platform === 'win32') {
   }
 }
 
-function createWindow(): BrowserWindow {
+function connectSocket(){
+  if (!store.get('rootId')){
+    console.error('Root ID not found in store. Cannot connect socket.');
+    return;
+  }
+  if (socket) {
+    console.log('[main] Socket already connected');
+    return;
+  }
+  const s = io(process.env.CROSSWAYS_CLOUD_API_URL, {
+    auth: async (cb) => {
+      const token = await store.get("bearer_token") as string || "";
+      cb({ token });
+    },
+  })
+  socket = s;
+  registerSocketEvents(s);
+  s.on("connect", ()=>{
+    console.log("[main] Socket connected");
+    s.emit("device:connect", {rootId: store.get("rootId") as string})
+  })
+  s.on("disconnect", (reason) => {
+    console.log("[main] Socket disconnected:", reason);
+    broadcastToAllWindows("onDeviceDisconnected", { reason });
+  })
+}
+
+
+function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1000,
     height: 700,
@@ -50,33 +81,21 @@ function createWindow(): BrowserWindow {
 
 app.whenReady().then(() => {
   loadDeviceIPC();
-  let window = createWindow();
-  let socket: Socket | null;
-  ipcMain.handle("connectSocket", ()=>{
-    socket?.disconnect();
-    socket = null;
-    console.log("[main] Connecting new socket...")
-    const store = new Store();
-    socket = io(process.env.CROSSWAYS_CLOUD_API_URL, {
-      auth: async (cb) => {
-        const token = await store.get("bearer_token") as string || "";
-        cb({ token });
-      },
-    })
-    socket.on("connect", () => {
-      console.log("[main] Socket connected");
-      loadDeviceSocketIPCs(socket!);
-      registerDeviceSocketEvents(socket!, window);
-      socket!.emit("device:connect", {rootId: store.get("rootId") as string})
-    })
+  loadDeviceSocketIPCs(() => socket);
+  if (store.get("rootId")){
+    connectSocket();
+  }
+  createMainWindow();
+  ipcMain.handle("deviceRegistered", ()=>{
+    connectSocket();
   })
-
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      window = createWindow();
+      createMainWindow();
     }
   });
 });
+
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

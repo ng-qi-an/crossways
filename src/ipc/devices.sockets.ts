@@ -1,28 +1,30 @@
+import { broadcastToAllWindows } from '../sockets/index.js';
 import { ipcMain } from 'electron';
 import { Socket } from "socket.io-client";
 
-function withSocket<A extends unknown[]>(socket: Socket, fn: (event: Electron.IpcMainInvokeEvent, socket: Socket, ...args: A) => void) {
-    return (event: Electron.IpcMainInvokeEvent, ...args: A) => fn(event, socket, ...args);
+function getIsDeviceConnected(getSocket: () => Socket | null){
+    return getSocket()?.connected ?? false;
 }
 
-function connectDevice(_event: Electron.IpcMainInvokeEvent, socket: Socket, rootId: string){
-    socket.emit("device:connect", {rootId})
+function getAllDevices(getSocket: () => Socket | null){
+    const socket = getSocket();
+    if (!socket?.connected){
+        return null;
+    }
+    socket.emit("device:getAllDevices");
 }
 
-function getAllDevices(_event: Electron.IpcMainInvokeEvent, socket: Socket){
-    socket.emit("device:getAllDevices")
+export function loadDeviceSocketIPCs(getSocket: () => Socket | null){
+    ipcMain.handle("deviceGetIsConnected", () => getIsDeviceConnected(getSocket));
+    ipcMain.handle("deviceGetAll", () => getAllDevices(getSocket));
 }
 
-export function loadDeviceSocketIPCs(socket: Socket){
-    ipcMain.handle("deviceConnect", withSocket(socket, connectDevice));
-    ipcMain.handle("deviceGetAll", withSocket(socket, getAllDevices));
-}
 
-export function registerDeviceSocketEvents(socket: Socket, window: Electron.BrowserWindow){
+export function registerDeviceSocketEvents(socket: Socket){
     socket.on("device:connected", (data) => {
-        window.webContents.send("onDeviceConnected", data);
+        broadcastToAllWindows("onDeviceConnected", data);
     });
     socket.on("device:deviceListChanged", (data) => {
-        window.webContents.send("onDevicesChanged", data);
-    })
+        broadcastToAllWindows("onDevicesChanged", data);
+    });
 }

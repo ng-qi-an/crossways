@@ -152,6 +152,7 @@ export default function SetupPage(){
                             type: "success"
                         })
                         console.log("Device created:", device)
+                        await window.crossways.deviceRegistered();
                         navigate("/dashboard", {
                             replace: true
                         });

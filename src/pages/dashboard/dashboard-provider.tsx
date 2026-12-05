@@ -19,6 +19,10 @@ export default function DashboardProvider({children}: {children: React.ReactNode
     const [devices, setDevices] = useState<Device[]>([]);
     const [devicesLoading, setDevicesLoading] = useState(true);
     useEffect(()=>{
+        window.crossways.onDevicesChanged((data: Device[])=>{
+            setDevicesLoading(false);
+            setDevices(data);
+        })
         window.crossways.onDeviceConnected((data)=>{
             if (data.error){
                 toast.add({
@@ -28,14 +32,20 @@ export default function DashboardProvider({children}: {children: React.ReactNode
                 })
             } else {
                 window.crossways.deviceGetAll();
-                window.crossways.onDevicesChanged((data: Device[])=>{
-                    setDevicesLoading(false);
-                    setDevices(data);
-                })
                 setLoading(false);
             }
-        })
-        window.crossways.connectSocket();
+        });
+        window.crossways.onDeviceDisconnected((data)=>{
+            setLoading(true)
+            console.log("Device disconnected:", data);
+        });
+        (async()=>{
+            const connected = await window.crossways.deviceGetIsConnected()
+            if (connected){
+                window.crossways.deviceGetAll();
+                setLoading(false);
+            }
+        })();
     }, [])
     return <DashboardContext.Provider value={{loading, setLoading, devices, setDevices, devicesLoading, setDevicesLoading}}>
         { loading ? <div className="flex flex-col items-center justify-center h-screen w-screen">
