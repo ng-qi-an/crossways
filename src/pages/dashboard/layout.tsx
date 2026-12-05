@@ -3,6 +3,7 @@ import { toast } from "@/components/ui/toast";
 import { useEffect, useState } from "react";
 import { Outlet, redirect, useLoaderData, useNavigate } from "react-router";
 import DashboardProvider from "./dashboard-provider";
+import DashboardSidebar from "@/components/DashboardSidebar";
 
 export async function dashboardLoader() {
     const user = await window.getUser();
@@ -29,11 +30,10 @@ export default function DashboardLayout(){
     const { user } = useLoaderData<typeof dashboardLoader>();
     const navigate = useNavigate();
     return <DashboardProvider>
-        <div>
-            {user.name}
-            Dashboard bruh
+        <div className="flex h-screen">
+            <DashboardSidebar/>
             <Outlet/>
-            <Button onClick={async ()=>{
+            {/* <Button onClick={async ()=>{
                 console.log("Signing out")
                 await window.signOut()
                 toast.add({
@@ -44,7 +44,7 @@ export default function DashboardLayout(){
                 navigate("/", {
                     replace: true
                 })
-            }}>Sign out</Button>
+            }}>Sign out</Button> */}
         </div>
     </DashboardProvider>
 }
