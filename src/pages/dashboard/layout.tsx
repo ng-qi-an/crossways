@@ -1,15 +1,26 @@
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { useEffect, useState } from "react";
 import { Outlet, redirect, useLoaderData, useNavigate } from "react-router";
+import DashboardProvider from "./dashboard-provider";
 
 export async function dashboardLoader() {
     const user = await window.getUser();
     if (!user) {
         return redirect("/");
     }
-    const device = await window.crossways.deviceGetFromRoot();
-    if (!device){
-        return redirect("/setup");
+    try {
+        const device = await window.crossways.deviceGetFromRoot();
+        if (!device){
+            return redirect("/setup");
+        }
+    } catch (error) {
+        if (error instanceof Error) {
+            console.error("Error occurred while fetching device:", error.message);
+        } else {
+            console.error("An unknown error occurred while fetching device:", error);
+        }
+        throw error;
     }
     return { user };
 }
@@ -17,21 +28,23 @@ export async function dashboardLoader() {
 export default function DashboardLayout(){
     const { user } = useLoaderData<typeof dashboardLoader>();
     const navigate = useNavigate();
-    return <div>
-        {user.name}
-        Dashboard bruh
-        <Outlet/>
-        <Button onClick={async ()=>{
-            console.log("Signing out")
-            await window.signOut()
-            toast.add({
-                title: "Signed out",
-                description: "You have been signed out.",
-                type: "success"
-            })
-            navigate("/", {
-                replace: true
-            })
-        }}>Sign out</Button>
-    </div>
+    return <DashboardProvider>
+        <div>
+            {user.name}
+            Dashboard bruh
+            <Outlet/>
+            <Button onClick={async ()=>{
+                console.log("Signing out")
+                await window.signOut()
+                toast.add({
+                    title: "Signed out",
+                    description: "You have been signed out.",
+                    type: "success"
+                })
+                navigate("/", {
+                    replace: true
+                })
+            }}>Sign out</Button>
+        </div>
+    </DashboardProvider>
 }

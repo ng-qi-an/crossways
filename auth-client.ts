@@ -4,6 +4,7 @@ import { storage } from "@better-auth/electron/storage";
 import { app } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import Store from 'electron-store';
 import * as dotenv from "dotenv";
 
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -15,7 +16,7 @@ const envPath = path.join(
 
 dotenv.config({ path: envPath });
 
-const apiBaseURL = process.env.CROSSWAYS_CLOUD_API_URL;
+export const apiBaseURL = process.env.CROSSWAYS_CLOUD_API_URL;
 const webBaseURL = process.env.CROSSWAYS_WEB_URL;
 
 if (!apiBaseURL || !webBaseURL) {
@@ -26,6 +27,22 @@ if (!apiBaseURL || !webBaseURL) {
 
 export const authClient = createAuthClient({
   baseURL: apiBaseURL,
+  fetchOptions: {
+    onSuccess: (ctx) =>{
+      const token = ctx.response.headers.get("set-auth-token")
+      if (token){
+        const store = new Store();
+        store.set("bearer_token", token)
+      }
+    },
+    auth: {
+      type:"Bearer",
+      token: (): string => {
+        const store = new Store();
+        return String(store.get("bearer_token") ?? "");
+      }
+    }
+  },
   plugins: [
     electronClient({
       signInURL: new URL("/auth/sign-in", webBaseURL),

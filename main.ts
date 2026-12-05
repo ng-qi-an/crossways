@@ -1,8 +1,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { authClient } from './auth-client.js';
 import { loadDeviceIPC } from './src/ipc/devices.js';
+import { io, Socket } from 'socket.io-client';
+import Store from 'electron-store';
+import { loadDeviceSocketIPCs, registerDeviceSocketEvents } from './src/ipc/devices.sockets.js';
 
 authClient.setupMain();
 
@@ -24,7 +27,7 @@ if (isDev && process.platform === 'win32') {
   }
 }
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1000,
     height: 700,
@@ -42,16 +45,35 @@ function createWindow(): void {
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
+  return win;
 }
 
 app.whenReady().then(() => {
   loadDeviceIPC();
-
-  createWindow();
+  let window = createWindow();
+  let socket: Socket | null;
+  ipcMain.handle("connectSocket", ()=>{
+    socket?.disconnect();
+    socket = null;
+    console.log("[main] Connecting new socket...")
+    const store = new Store();
+    socket = io(process.env.CROSSWAYS_CLOUD_API_URL, {
+      auth: async (cb) => {
+        const token = await store.get("bearer_token") as string || "";
+        cb({ token });
+      },
+    })
+    socket.on("connect", () => {
+      console.log("[main] Socket connected");
+      loadDeviceSocketIPCs(socket!);
+      registerDeviceSocketEvents(socket!, window);
+      socket!.emit("device:connect", {rootId: store.get("rootId") as string})
+    })
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
+      window = createWindow();
     }
   });
 });
